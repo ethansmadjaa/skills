@@ -5,7 +5,7 @@ description: "Use when the user starts work on a ticket from the issue tracker â
 
 # Start ticket
 
-Mirror of `ship`, at the other end of the task. **No git writes.** The worktree and branch already exist when the skill runs. Ticket reads and writes go through the ticket management MCP only, never a CLI or the web UI.
+Mirror of `deliver`, at the other end of the task. **No git writes.** The worktree and branch already exist when the skill runs. Ticket reads and writes go through the ticket management MCP only, never a CLI or the web UI.
 
 ## Workflow
 

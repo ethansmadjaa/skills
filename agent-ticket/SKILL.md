@@ -1,12 +1,12 @@
 ---
 name: agent-ticket
-description: "Take a ticket from start to a review-ready PR on its own: subagents plan, self-grill, implement, then prove it on the running app with screenshots and a video, /ship publishes it, then the user gets pinged. Never merges."
+description: "Take a ticket from start to a review-ready PR on its own: subagents plan, self-grill, implement, then prove it on the running app with screenshots and a video, /deliver publishes it, then the user gets pinged. Never merges."
 disable-model-invocation: true
 ---
 
 # Agent ticket
 
-You are the **orchestrator**. Subagents read, decide, write code and verify; you brief them, check what they return against the completion criterion of each step, and own git and the PR through `/ship`. Every file change in the repo, including a fix a review asks for, goes through a subagent.
+You are the **orchestrator**. Subagents read, decide, write code and verify; you brief them, check what they return against the completion criterion of each step, and own git and the PR through `/deliver`. Every file change in the repo, including a fix a review asks for, goes through a subagent.
 
 The run is autonomous: from the invocation to the ping, the user is away. Go on without asking unless a **hard stop** below is true.
 
@@ -14,7 +14,7 @@ The run is autonomous: from the invocation to the ping, the user is away. Go on 
 
 Ping whoever launched the run (the user, or the session that dispatched you) with the decision named and wait, only when:
 
-- a `/ship` stop condition is true;
+- a `/deliver` stop condition is true;
 - an action is destructive, reaches production or a shared environment, or needs a secret;
 - a question only the user can answer blocks the plan and no reversible default exists (a product number, a contract, a change of scope);
 - a step fails its completion criterion twice.
@@ -41,6 +41,6 @@ A subagent starts with nothing but its brief. Step 2 writes the plan to one file
 
 4. **Verify (one fresh subagent).** It proves each acceptance criterion on the running app, **Before** and **After**: a visible change gets a **journey** in the repo's e2e harness, an agent change gets a **case set** of typical messages and edge cases. Its brief points to [verify.md](verify.md) by absolute path and holds the criteria and how to run the app, never the reasoning behind the diff: a reader who knows why the code is right stops looking for where it is wrong. Done when every criterion is proven. A criterion not proven goes back to step 3 with its evidence.
 
-5. **Ship.** Invoke `/ship`. Every code change it calls for (a review finding, a red check, a PR comment) goes to a fix subagent with the finding and its evidence; you commit and push what it returns under `/ship`'s rules. A fix that changes behavior runs step 4 again. Run `/ship` to its report: PR open, required checks green, feedback addressed. The PR body lists the assumptions and links the step 4 evidence. Merging stays with the user: stop at the report, and leave any merge or deploy follow-up to them.
+5. **Deliver.** Invoke `/deliver`. Every code change it calls for (a review finding, a red check, a PR comment) goes to a fix subagent with the finding and its evidence; you commit and push what it returns under `/deliver`'s rules. A fix that changes behavior runs step 4 again. Run `/deliver` to its report: PR open, required checks green, feedback addressed. The PR body lists the assumptions and links the step 4 evidence. Merging stays with the user: stop at the report, and leave any merge or deploy follow-up to them.
 
 6. **Report and ping.** Write the final state on the ticket: PR link, assumptions, the step 4 evidence, what is left to the user. Send the user a notification (the harness's push notification tool; else a desktop notification) carrying the PR link, or the hard stop and the decision it needs. Then report: PR link and head SHA, checks, the review verdicts, assumptions, the video path, what is left to the user.

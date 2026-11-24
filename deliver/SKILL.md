@@ -1,11 +1,11 @@
 ---
-name: ship
-description: "Run the end-of-task delivery flow on explicit '/ship', 'ship it', or a request to prepare commits, publish a PR and follow CI/reviews. Review and test the final change, then commit, push and open the PR on its own when every gate is green; stop and ask only on a stop condition. `/ship fast` or 'ship fast' skips the pre-push reviews. `/ship ask` forces the approval pause. Never trigger automatically when coding ends."
+name: deliver
+description: "Run the end-of-task delivery flow on explicit '/deliver', 'ship it', or a request to prepare commits, publish a PR and follow CI/reviews. Review and test the final change, then commit, push and open the PR on its own when every gate is green; stop and ask only on a stop condition. Pass `fast` (skips the pre-push reviews) only when the user's own words say 'ship fast' or 'sans review'; a task brief, a coordinator or past evidence never counts. Otherwise pass no argument. `/deliver ask` forces the approval pause. Not Claude Code's built-in `/ship`. Never trigger automatically when coding ends."
 ---
 
-# Ship
+# Deliver
 
-Own preparation, execution and publication. An explicit `/ship` is the authorization to commit, push and open or update the PR for the lot the task defined. Do not pause for approval when every stop condition below is false. The quality bar does not drop: reviews, verification and checks run in full, and their results decide whether the flow continues.
+Own preparation, execution and publication. An explicit `/deliver` is the authorization to commit, push and open or update the PR for the lot the task defined. Do not pause for approval when every stop condition below is false. The quality bar does not drop: reviews, verification and checks run in full, and their results decide whether the flow continues.
 
 Apply corrections directly in the working tree and test them. Do not hand the user a patch to apply. Local snapshot bookkeeping stays internal.
 
@@ -21,17 +21,19 @@ Stop and ask, with the specific decision named, only when one of these is true. 
 - A history rewrite, force-push or `--no-verify` would be needed.
 - After the fixes, the lot differs materially from what the task defined (new behavior, new surface).
 
-`/ship ask` forces the approval pause (the old behavior): present the summary and wait before committing.
+`/deliver ask` forces the approval pause (the old behavior): present the summary and wait before committing.
 
 ## Fast mode
 
-Only on the user's word: `/ship fast`, "ship fast", "sans review". Never choose it yourself, never infer it from the topic, the ticket or the diff size, and never suggest it to save time.
+Only on the user's own words: `/deliver fast`, "ship fast", "sans review". A worker brief that says "run `/deliver`" or "evidence already collected" means the full flow: past reviews feed the new ones, they do not replace them. Never choose fast yourself, never infer it from the topic, the ticket or the diff size, and never suggest it to save time.
+
+If this skill arrived with `fast` but no user message says it, run the full flow and say so in the report.
 
 Fast mode skips Prepare steps 3 and 4 (the clone and co-change scans, all three reviews and the verification of their findings) and the `verify-this` comparison in step 5. Everything else stays: scope separation (steps 1 and 2), the repository's required checks, the final report, the publication rules and Follow through, including CI and review comments on the PR. The final report and the PR body's `Evidence` both say `fast mode: no pre-push review`.
 
 ## Prepare
 
-Use the bundled read-only helper for routine state collection instead of rebuilding commands. Resolve the installed skill directory as `SHIP_SKILL` with `SHIP_SKILL=${SHIP_SKILL:-$HOME/.claude/skills/ship}; [ -d "$SHIP_SKILL" ] || SHIP_SKILL=$HOME/.agents/skills/ship` (Claude Code loads it from `~/.claude/skills`, Codex from `~/.agents/skills`) and substitute the actual repository, base and PR below:
+Use the bundled read-only helper for routine state collection instead of rebuilding commands. Resolve the installed skill directory as `SHIP_SKILL` with `SHIP_SKILL=${SHIP_SKILL:-$HOME/.claude/skills/deliver}; [ -d "$SHIP_SKILL" ] || SHIP_SKILL=$HOME/.agents/skills/deliver` (Claude Code loads it from `~/.claude/skills`, Codex from `~/.agents/skills`) and substitute the actual repository, base and PR below:
 
 ```bash
 python3 "$SHIP_SKILL/scripts/ship-state.py" --cwd /path/to/repo status --base origin/main
@@ -60,7 +62,7 @@ Runnable regression checks: `python3 -m unittest discover -s "$SHIP_SKILL/script
 
 ## Publication
 
-With no stop condition true, publish directly. Keep the summary for the final report: final behavior, included files or hunks and exclusions, existing outgoing commits, commit split/messages, the three review verdicts and unresolved findings, checks, destination branch/remote and PR base. With `/ship ask`, or when a stop condition is true, present that summary first and wait for approval of commit + push + PR publication and in-scope review replies/resolutions.
+With no stop condition true, publish directly. Keep the summary for the final report: final behavior, included files or hunks and exclusions, existing outgoing commits, commit split/messages, the three review verdicts and unresolved findings, checks, destination branch/remote and PR base. With `/deliver ask`, or when a stop condition is true, present that summary first and wait for approval of commit + push + PR publication and in-scope review replies/resolutions.
 
 Record the reviewed head and content fingerprint (including untracked files), scope and checks in a local note outside tracked files. Before publishing, compare against that snapshot. A material change after the reviews (beyond fixes to their findings) needs the affected review rerun first. If hooks alter code, inspect and validate the alteration before proceeding.
 
@@ -73,7 +75,7 @@ Once the PR is open, move every ticket it carries to the issue tracker's code-re
 Run `pr-watch.sh --settled` in the background for CI and new review feedback, and act when it exits; read the PR with `pr --summary` first. Do not invent background callbacks, scheduled wakeups or a promise of monitoring after the session ends. Keep updates concise while waiting. If persistent monitoring is unavailable, state the limitation and leave a resumable status.
 
 - Check CI for the current remote SHA. Pending, missing, cancelled or failed required checks are not green. Read failing logs with `gh run view <run-id> --log-failed` (the run id comes from the check link), fix justified in-scope issues and rerun affected gates. A failure unrelated to the PR and already fixed on the base branch is handled by merging the base, never by patching it in the PR. A suspected flake gets one retry, and the report names it as a flake with the evidence. Never bypass hooks with `--no-verify`.
-- Use `addressing-pr-review-comments` for findings from threads, review bodies and PR conversation comments. Pass the current SHA and the existing authorization for replies/resolutions. Apply and test valid in-scope fixes first, then commit and push them on their own under the same rules (stop conditions apply, `/ship ask` pauses). Publish fixes before claiming `Fixed` or resolving their threads.
+- Use `addressing-pr-review-comments` for findings from threads, review bodies and PR conversation comments. Pass the current SHA and the existing authorization for replies/resolutions. Apply and test valid in-scope fixes first, then commit and push them on their own under the same rules (stop conditions apply, `/deliver ask` pauses). Publish fixes before claiming `Fixed` or resolving their threads.
 - Refresh remote head, checks and all three feedback sources after publication and before completion. If the head moved, reassess the new change. Do not repeatedly rerun an unchanged passing check without a reason.
 
 Stop when the current head's required checks pass and all actionable feedback across threads, reviews and conversation comments has been addressed or explicitly assessed. Run the [retro](#retro), then, before reporting, when the PR has a ticket, update the ticket's state-and-decisions document in the issue tracker, under the name and sections the user's or the repository's instructions give (create it attached to the ticket if absent). Edit it in place, never by replacing the whole content: rewrite the state section (PR link, published SHA, checks), append to the decisions section what review settled and why, and move what stays disputed to the open section. A PR closed in favour of another gets its reason in the decisions section and a closing comment that links the document. Report the PR link, published SHA, checks, state document link and remaining limits. If disputed findings need a human decision, report them as pending, not resolved. Merge and production deployment remain human steps unless separately authorized and allowed by repository policy.

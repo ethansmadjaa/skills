@@ -1,6 +1,6 @@
 ---
 name: senior-review
-description: "Use for '/senior-review', 'lance Marc', skeptical senior review of a branch/PR, or the review stage of ship. Delegate one evidence-based review to a fresh agent and return a compact verdict without flooding the parent context."
+description: "Use for '/senior-review', 'lance Marc', skeptical senior review of a branch/PR, or the review stage of deliver. Delegate one evidence-based review to a fresh agent and return a compact verdict without flooding the parent context."
 ---
 
 # Senior Review
@@ -9,7 +9,7 @@ Use one skeptical staff reviewer, Marc: direct, technically demanding, allergic 
 
 ## Dispatch
 
-Resolve the repository/worktree, actual base and head SHAs, included files/hunks, local modifications and untracked content. Default to the complete proposed branch change, not just `base...HEAD` when local edits exist. Pass on the clone and co-change lists when ship supplies them. Identify the objective, the spec (the ticket's description and its state document, or the task text; a path or the fetched text), claims to verify, accepted trade-offs and convention file paths. Record content hashes including relevant untracked files outside tracked files to identify the reviewed snapshot. This is internal bookkeeping, not a patch to hand to the user. Never copy secrets into reports.
+Resolve the repository/worktree, actual base and head SHAs, included files/hunks, local modifications and untracked content. Default to the complete proposed branch change, not just `base...HEAD` when local edits exist. Pass on the clone and co-change lists when deliver supplies them. Identify the objective, the spec (the ticket's description and its state document, or the task text; a path or the fetched text), claims to verify, accepted trade-offs and convention file paths. Record content hashes including relevant untracked files outside tracked files to identify the reviewed snapshot. This is internal bookkeeping, not a patch to hand to the user. Never copy secrets into reports.
 
 Spawn ONE fresh agent with no inherited conversation (`fork_turns="none"` where available). Send only these resolved inputs, this skill path, the sibling `references/reviewer.md` path and a report output path in a temporary directory. The child reads the reviewer instructions and applicable repository conventions itself. It may inspect source and run non-mutating checks, and may write only its review artifact. No code edits, Git writes or GitHub actions.
 
@@ -26,6 +26,6 @@ Target 350 words for the return; omit praise and optional details first, never s
 
 ## Triage
 
-Verify each material finding against source and accepted requirements; a review is a hypothesis, not an instruction to rewrite. Report a concise verdict to the user, with the full report linked. A standalone review request authorizes diagnosis only. Within a change/ship task, fix verified in-scope issues; do not expand scope for optional redesigns. Preserve rejected findings with a short technical reason in the report or local task note.
+Verify each material finding against source and accepted requirements; a review is a hypothesis, not an instruction to rewrite. Report a concise verdict to the user, with the full report linked. A standalone review request authorizes diagnosis only. Within a change/deliver task, fix verified in-scope issues; do not expand scope for optional redesigns. Preserve rejected findings with a short technical reason in the report or local task note.
 
 If reviewed content changes, verify the affected paths/callers and request a focused follow-up from the same reviewer when warranted. Record the new snapshot; never reuse an old LGTM as proof for unseen changes.
