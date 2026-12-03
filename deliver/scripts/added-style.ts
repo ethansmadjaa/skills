@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Lists what a change adds against the style rules: ternaries (conditional spreads included),
 // `if` bodies without braces, type assertions, swallowed errors (an empty `catch {}` or `.catch(() => {})`), disabled tests
-// and fallbacks on an environment variable. Read from the TypeScript AST, so `?.`, `??` on
-// other values and optional `?:` members never count.
+// and fallbacks on an environment variable (`??` or `||` after an env read, even through `?.trim()`,
+// and a conditional on an env read that falls back to `{}`, `undefined` or a literal; `|| undefined`
+// and comparisons pass). Read from the TypeScript AST, so `?.`, `??` on other values and optional
+// `?:` members never count.
 // Only lines the change adds are judged: the existing code keeps its own style.
 //
-// Usage: node added-style.mjs --cwd <repo> --base <ref>
+// Usage: node added-style.ts --cwd <repo> --base <ref>
 // Judges committed, staged, unstaged and untracked .ts/.tsx content against <ref>.
 // `as const` is allowed; test files (__tests__/, *.test.*, *.spec.*) may keep `as` and env
 // fallbacks. Playwright's `test.skip(condition, reason)` is a conditional skip and passes.
@@ -15,7 +17,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-function argValue(name) {
+function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(name);
   if (index === -1) return undefined;
 
@@ -30,7 +32,8 @@ const base = argValue("--base") ?? "origin/main";
 // (https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0).
 const scriptDir = path.dirname(new URL(import.meta.url).pathname);
 
-let ts;
+// TypeScript 6 comes through createRequire, so it carries no types here.
+let ts: any;
 try {
   ts = createRequire(path.join(scriptDir, "package.json"))("typescript");
 } catch {
@@ -40,7 +43,7 @@ try {
   process.exit(2);
 }
 
-function git(...args) {
+function git(...args: string[]): string {
   return execFileSync("git", args, {
     cwd,
     encoding: "utf8",
@@ -51,10 +54,10 @@ function git(...args) {
 const TS_FILES = ["*.ts", "*.tsx"];
 
 /** path → set of added line numbers; `null` means every line (an untracked file). */
-function addedLines() {
-  const added = new Map();
+function addedLines(): Map<string, Set<number> | null> {
+  const added = new Map<string, Set<number> | null>();
 
-  let current;
+  let current: string | undefined;
   for (const line of git(
     "diff",
     "-U0",
@@ -76,13 +79,16 @@ function addedLines() {
     const hunk = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(line);
     if (!hunk || !current) continue;
 
+    const currentLines = added.get(current);
+    if (!currentLines) continue;
+
     const start = Number(hunk[1]);
 
     let count = 1;
     if (hunk[2] !== undefined) count = Number(hunk[2]);
 
     for (let offset = 0; offset < count; offset += 1)
-      added.get(current).add(start + offset);
+      currentLines.add(start + offset);
   }
 
   for (const file of git(
@@ -98,7 +104,7 @@ function addedLines() {
   return added;
 }
 
-function isTestFile(file) {
+function isTestFile(file: string): boolean {
   return /(^|\/)__tests__\/|\.(test|spec)\.tsx?$/.test(file);
 }
 
@@ -106,7 +112,10 @@ const TEST_RUNNERS = new Set(["it", "test", "describe"]);
 
 const DISABLED_TEST_CALLS = new Set(["xit", "xtest", "xdescribe"]);
 
-function isEmptyFunction(node) {
+// A node of the untyped TypeScript 6 AST.
+type AstNode = any;
+
+function isEmptyFunction(node: AstNode): boolean {
   if (!node) return false;
 
   const isFunction = ts.isArrowFunction(node) || ts.isFunctionExpression(node);
@@ -115,7 +124,7 @@ function isEmptyFunction(node) {
   return node.body.statements.length === 0;
 }
 
-function isSwallowedError(node) {
+function isSwallowedError(node: AstNode): boolean {
   if (ts.isCatchClause(node)) return node.block.statements.length === 0;
 
   if (!ts.isCallExpression(node)) return false;
@@ -130,7 +139,7 @@ function isSwallowedError(node) {
 // `xit(...)`, `it.skip("name", ...)` or a bare `test.skip()`. Playwright's
 // `test.skip(condition, reason)` skips only where the condition holds
 // (https://playwright.dev/docs/api/class-test#test-skip).
-function isDisabledTest(node) {
+function isDisabledTest(node: AstNode): boolean {
   if (!ts.isCallExpression(node)) return false;
 
   const callee = node.expression;
@@ -149,11 +158,13 @@ function isDisabledTest(node) {
   return ts.isStringLiteralLike(first) || ts.isTemplateExpression(first);
 }
 
-// `process.env.X`, `process.env["X"]`, `import.meta.env.X` or `secretEnv("X")`.
-function isEnvRead(node) {
+const ENV_READERS = new Set(["secretEnv", "readEnv"]);
+
+// `process.env.X`, `process.env["X"]`, `import.meta.env.X`, `secretEnv("X")` or `readEnv("X")`.
+function isEnvRead(node: AstNode): boolean {
   if (ts.isCallExpression(node)) {
     return (
-      ts.isIdentifier(node.expression) && node.expression.text === "secretEnv"
+      ts.isIdentifier(node.expression) && ENV_READERS.has(node.expression.text)
     );
   }
 
@@ -170,7 +181,52 @@ function isEnvRead(node) {
   return ts.isMetaProperty(env.expression);
 }
 
-function isEnvFallback(node) {
+// An env read, or a chain of member access, optional chaining and calls on one:
+// `process.env.X?.trim().toLowerCase()`.
+function readsEnv(node: AstNode): boolean {
+  let current = node;
+  while (current) {
+    if (isEnvRead(current)) return true;
+
+    const isChainLink =
+      ts.isCallExpression(current) ||
+      ts.isPropertyAccessExpression(current) ||
+      ts.isElementAccessExpression(current) ||
+      ts.isNonNullExpression(current) ||
+      ts.isParenthesizedExpression(current);
+    if (!isChainLink) return false;
+
+    current = current.expression;
+  }
+
+  return false;
+}
+
+function isUndefined(node: AstNode): boolean {
+  return ts.isIdentifier(node) && node.text === "undefined";
+}
+
+// What a conditional falls back to when the variable is unset: `{}`, `undefined` or a literal.
+function isDefaultValue(node: AstNode): boolean {
+  if (isUndefined(node)) return true;
+
+  if (ts.isObjectLiteralExpression(node)) return node.properties.length === 0;
+
+  if (ts.isStringLiteralLike(node) || ts.isNumericLiteral(node)) return true;
+
+  const kind = node.kind;
+  return (
+    kind === ts.SyntaxKind.TrueKeyword ||
+    kind === ts.SyntaxKind.FalseKeyword ||
+    kind === ts.SyntaxKind.NullKeyword
+  );
+}
+
+function isEnvFallback(node: AstNode): boolean {
+  if (ts.isConditionalExpression(node)) {
+    return readsEnv(node.condition) && isDefaultValue(node.whenFalse);
+  }
+
   if (!ts.isBinaryExpression(node)) return false;
 
   const operator = node.operatorToken.kind;
@@ -179,12 +235,15 @@ function isEnvFallback(node) {
     operator === ts.SyntaxKind.BarBarToken;
   if (!isFallback) return false;
 
-  return isEnvRead(node.left);
+  // `|| undefined` keeps the value optional: no default.
+  if (isUndefined(node.right)) return false;
+
+  return readsEnv(node.left);
 }
 
 // An `if` whose body, or `else` body, is a bare statement: `if (!x) return;`.
 // `else if` chains pass; each `if` in them is judged on its own.
-function isUnbracedIf(node) {
+function isUnbracedIf(node: AstNode): boolean {
   if (!ts.isIfStatement(node)) return false;
 
   if (!ts.isBlock(node.thenStatement)) return true;
@@ -195,7 +254,9 @@ function isUnbracedIf(node) {
   return !ts.isBlock(otherwise) && !ts.isIfStatement(otherwise);
 }
 
-function findingKind(node, file) {
+function findingKind(node: AstNode, file: string): string | undefined {
+  if (!isTestFile(file) && isEnvFallback(node)) return "env fallback";
+
   if (ts.isConditionalExpression(node)) return "ternary";
 
   if (isUnbracedIf(node)) return "unbraced if";
@@ -203,8 +264,6 @@ function findingKind(node, file) {
   if (isSwallowedError(node)) return "swallowed error";
 
   if (isDisabledTest(node)) return "disabled test";
-
-  if (!isTestFile(file) && isEnvFallback(node)) return "env fallback";
 
   const isAssertion =
     ts.isAsExpression(node) || ts.isTypeAssertionExpression(node);
@@ -218,10 +277,10 @@ function findingKind(node, file) {
   return "type assertion";
 }
 
-const findings = [];
+const findings: string[] = [];
 
 for (const [file, lines] of addedLines()) {
-  let source;
+  let source: string;
   try {
     source = readFileSync(path.join(cwd, file), "utf8");
   } catch {
@@ -241,7 +300,7 @@ for (const [file, lines] of addedLines()) {
 
   const sourceLines = source.split("\n");
 
-  const visit = (node) => {
+  const visit = (node: AstNode): void => {
     const found = findingKind(node, file);
     if (found) {
       const line =

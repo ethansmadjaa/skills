@@ -4,13 +4,21 @@
 // touched file's commits (and at least 3 of them). Each line is a question for the reviewer:
 // a forgotten edit, or a hidden link the code does not show.
 //
-// Usage: node added-cochange.mjs --cwd <repo> --base <ref>
+// Usage: node added-cochange.ts --cwd <repo> --base <ref>
 // The change is committed, staged, unstaged and untracked content against <ref>.
 // Always exits 0: the list is review input, not a gate.
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
-function argValue(name) {
+interface Finding {
+  file: string;
+  partner: string;
+  count: number;
+  total: number;
+  share: number;
+}
+
+function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(name);
   if (index === -1) return undefined;
 
@@ -35,7 +43,7 @@ const NOISE = [
   /^\.changeset\//,
 ];
 
-function git(...args) {
+function git(...args: string[]): string {
   return execFileSync("git", args, {
     cwd,
     encoding: "utf8",
@@ -43,7 +51,7 @@ function git(...args) {
   });
 }
 
-function lines(text) {
+function lines(text: string): string[] {
   return text.split("\n").filter(Boolean);
 }
 
@@ -65,13 +73,13 @@ const commits = git(
   )
   .filter((files) => files.length > 1 && files.length <= MAX_FILES_PER_COMMIT);
 
-const findings = [];
+const findings: Finding[] = [];
 
 for (const file of touched) {
   const withFile = commits.filter((files) => files.includes(file));
   if (withFile.length < MIN_TOGETHER) continue;
 
-  const together = new Map();
+  const together = new Map<string, number>();
   for (const files of withFile) {
     for (const partner of files) {
       if (touched.has(partner)) continue;

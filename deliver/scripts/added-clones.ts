@@ -2,7 +2,7 @@
 // Lists the copy-pasted blocks a change adds: clones (found by jscpd over the whole repo)
 // where at least one side overlaps a line the change adds. Old clones stay out.
 //
-// Usage: node added-clones.mjs --cwd <repo> --base <ref>
+// Usage: node added-clones.ts --cwd <repo> --base <ref>
 // Judges committed, staged, unstaged and untracked .ts/.tsx content against <ref>; test files are ignored.
 // Exit 0: nothing found. Exit 1: findings printed as `path:start-end duplicates path:start-end`.
 // jscpd only sees copied text. A function that exists elsewhere in another shape is the reviewer's job.
@@ -11,7 +11,28 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-function argValue(name) {
+interface CloneFile {
+  name: string;
+  startLoc: { line: number };
+  endLoc: { line: number };
+}
+
+interface Clone {
+  firstFile: CloneFile;
+  secondFile: CloneFile;
+}
+
+interface JscpdReport {
+  duplicates: Clone[];
+}
+
+interface CloneSide {
+  name: string;
+  start: number;
+  end: number;
+}
+
+function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(name);
   if (index === -1) return undefined;
 
@@ -22,7 +43,7 @@ const cwd = path.resolve(argValue("--cwd") ?? ".");
 
 const base = argValue("--base") ?? "origin/main";
 
-function git(...args) {
+function git(...args: string[]): string {
   return execFileSync("git", args, {
     cwd,
     encoding: "utf8",
@@ -33,10 +54,10 @@ function git(...args) {
 const TS_FILES = ["*.ts", "*.tsx"];
 
 /** path → set of added line numbers; `null` means every line (an untracked file). */
-function addedLines() {
-  const added = new Map();
+function addedLines(): Map<string, Set<number> | null> {
+  const added = new Map<string, Set<number> | null>();
 
-  let current;
+  let current: string | undefined;
   for (const line of git(
     "diff",
     "-U0",
@@ -58,13 +79,16 @@ function addedLines() {
     const hunk = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(line);
     if (!hunk || !current) continue;
 
+    const currentLines = added.get(current);
+    if (!currentLines) continue;
+
     const start = Number(hunk[1]);
 
     let count = 1;
     if (hunk[2] !== undefined) count = Number(hunk[2]);
 
     for (let offset = 0; offset < count; offset += 1)
-      added.get(current).add(start + offset);
+      currentLines.add(start + offset);
   }
 
   for (const file of git(
@@ -82,11 +106,11 @@ function addedLines() {
 
 const added = addedLines();
 
-function touchesAddedLines({ name, start, end }) {
+function touchesAddedLines({ name, start, end }: CloneSide): boolean {
   const file = path.relative(cwd, path.resolve(cwd, name));
-  if (!added.has(file)) return false;
-
   const lines = added.get(file);
+  if (lines === undefined) return false;
+
   if (lines === null) return true;
 
   for (let line = start; line <= end; line += 1) {
@@ -96,7 +120,7 @@ function touchesAddedLines({ name, start, end }) {
   return false;
 }
 
-function describe({ name, start, end }) {
+function describe({ name, start, end }: CloneSide): string {
   return `${path.relative(cwd, path.resolve(cwd, name))}:${start}-${end}`;
 }
 
@@ -127,11 +151,11 @@ execFileSync(
   { cwd, stdio: "ignore", maxBuffer: 256 * 1024 * 1024 },
 );
 
-const report = JSON.parse(
+const report: JscpdReport = JSON.parse(
   readFileSync(path.join(output, "jscpd-report.json"), "utf8"),
 );
 
-const sides = ({ firstFile, secondFile }) => [
+const sides = ({ firstFile, secondFile }: Clone): [CloneSide, CloneSide] => [
   {
     name: firstFile.name,
     start: firstFile.startLoc.line,
@@ -144,7 +168,7 @@ const sides = ({ firstFile, secondFile }) => [
   },
 ];
 
-const findings = [];
+const findings: string[] = [];
 
 for (const clone of report.duplicates) {
   const [first, second] = sides(clone);
