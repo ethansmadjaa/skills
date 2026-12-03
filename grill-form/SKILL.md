@@ -9,7 +9,7 @@ description: Use when the user wants to answer a round of grilling/interview/des
 
 Turn the current question round (grilling skill, design review, any Q1..Qn with recommendations) into a self-contained HTML page: one radio group and one note per question, and a button that copies the answers as a short block. The human pastes that block into the chat, and it drives the next round.
 
-**Never write the HTML yourself.** You only write a small JSON config; `generate.py` merges it into the bundled `template.html`. The template never enters context.
+**Never write the HTML yourself.** You only write a small JSON config; `generate.ts` merges it into the bundled `template.html`. The template never enters context.
 
 ## Screen the round first
 
@@ -23,7 +23,7 @@ Before you show the form, screen every question:
 1. **Write the config**: a JSON file in the scratchpad (shape below). Tag the recommended option of each question `"reco": true`. The template adds the "Autre" radio and the note field itself.
 2. **Generate**:
    ```bash
-   python3 <skill dir>/generate.py <config.json> <output.html>
+   node <skill dir>/generate.ts <config.json> <output.html>
    ```
    It validates the config (required keys, exactly one reco per question) and exits non-zero without writing anything when the config is wrong.
 3. **Show it**, by session type:
@@ -90,7 +90,7 @@ Answers and notes only, one line per question, no header, no question text: you 
 
 The Orca inline frame has an opaque origin. Reading or writing `localStorage` throws a `SecurityError`, and `navigator.clipboard.writeText` rejects with `NotAllowedError`. The template catches both: storage is skipped, and the copy falls back to a selected textarea plus `document.execCommand("copy")`. The page uses one script block, no module, no external resource, no network call, and nothing sized to the viewport (Orca fits the frame to the content).
 
-After any change to `template.html` or `generate.py`, run `./check.sh`. It runs the page's script in a fake frame that denies storage and the clipboard and asserts the copy still produces the block, then asserts a config with no reco makes the generator fail without writing.
+After any change to `template.html` or `generate.ts`, run `./check.ts`. It runs the page's script in a fake frame that denies storage and the clipboard and asserts the copy still produces the block, then asserts a config with no reco makes the generator fail without writing.
 
 ## Language
 
@@ -100,7 +100,7 @@ UI chrome of the template is French (the author works in French). Question conte
 
 | Mistake                                     | Fix                                                               |
 | ------------------------------------------- | ----------------------------------------------------------------- |
-| Writing or editing the HTML directly        | Write the JSON config, run `generate.py`                          |
+| Writing or editing the HTML directly        | Write the JSON config, run `generate.ts`                          |
 | Reusing a `storeKey` or an inline file name | New key and new file name for every round                         |
 | A path in `file=` of `::orca-visual`        | Bare file name only                                               |
 | The `::orca-visual` line in a code block    | Alone on its own line, outside any code block                     |

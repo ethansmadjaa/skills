@@ -1,11 +1,11 @@
 <!doctype html>
 <!-- grill-form template — DO NOT edit or publish directly.
-     Run: python3 generate.py <config.json> <output.html>
+     Run: node generate.ts <config.json> <output.html>
      The generator fills the title tag and the CONFIG constant; everything else
      (CSS, rendering, persistence, copy logic) is fixed.
      It must run in the Orca inline frame (opaque origin): localStorage and
      navigator.clipboard throw there. One script block, no module, no external
-     resource, no network call, nothing sized to the viewport. ./check.sh proves it. -->
+     resource, no network call, nothing sized to the viewport. ./check.ts proves it. -->
 <meta charset="utf-8" />
 <title>__TITLE__</title>
 <style>
@@ -323,7 +323,7 @@
 </main>
 
 <script>
-  // Injected by generate.py — { title, eyebrow, heading, lede, storeKey,
+  // Injected by generate.ts — { title, eyebrow, heading, lede, storeKey,
   // questions: [{ id, title, body, reco, multi?: true,
   // options: [{ v, label, reco?: true }] }] }
   const CONFIG = "__CONFIG_JSON__";

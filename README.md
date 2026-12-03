@@ -19,7 +19,7 @@ Agent skills I wrote for my own delivery flow. One directory per skill, `SKILL.m
 | 1   | `start-ticket`                  | Task start                         | Reads the ticket from the issue tracker, checks it against the repo, grills the open decisions, writes the settled design back on the ticket. No git writes.                      |
 | 2   | `grill-form`                    | During a grill                     | Turns a round of questions into an HTML form; the copied answers are the prompt that resumes the session.                                                                         |
 | 3   | `dual-review`                   | Mid-task, optional                 | Reviews the diff with `/code-review` and Codex in parallel, keeps the valid findings, fixes them. Stops before committing.                                                        |
-| 4   | `deliver`                       | Task end                           | Reviews and tests the final change, presents the exact lot for approval, commits, pushes, opens the PR, then follows CI and reviews with `scripts/pr-watch.sh` in the background. |
+| 4   | `deliver`                       | Task end                           | Reviews and tests the final change, presents the exact lot for approval, commits, pushes, opens the PR, then follows CI and reviews with `scripts/pr-watch.ts` in the background. |
 | 5   | `senior-review`                 | Called by `deliver` step 3         | One isolated, evidence-based review by a fresh agent, returned as a compact verdict.                                                                                              |
 | 6   | `addressing-pr-review-comments` | Called by `deliver` follow-through | Works through PR feedback from threads, review bodies and conversation comments: verify, fix, reply, resolve.                                                                     |
 | 7   | `agent-ticket`                  | Whole task, unattended             | Orchestrates subagents from ticket to review-ready PR: self-grilled plan, `implement`, proof on the running app (screenshots, video), `deliver`, then a ping. Never merges.       |
@@ -49,6 +49,5 @@ Add `--skill deliver,senior-review` to pick some, `--list` to see them first, `n
 ## Checks
 
 ```bash
-python3 -m unittest discover -s deliver/scripts/__tests__ -v
-bash deliver/scripts/__tests__/test-pr-watch.sh
+node --test "deliver/scripts/__tests__/*.test.ts"
 ```
